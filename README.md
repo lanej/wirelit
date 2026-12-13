@@ -9,7 +9,7 @@ Wirelit documents the Protobuf RPC contract and its Connect HTTP/JSON representa
 ## What it generates
 
 - Service overviews and method pages with Protobuf signatures and streaming shapes.
-- Linked message and enum references with comments, field names, JSON names, numbers, presence, oneofs, and deprecations.
+- Linked message and enum references with field descriptions, types, JSON naming and encoding differences, oneof groups, and deprecations.
 - Curated JSON request and response examples normalized with the actual Protobuf serializer.
 - Executable curl, TypeScript (Node), and Go examples for unary and server-streaming methods when configured.
 - Accurate contract pages for client and bidirectional streaming, with explicit labels when runnable examples are absent.
@@ -68,34 +68,35 @@ Use normal Markdown links between guides and generated method or field anchors. 
 
 ## Configuration and examples
 
-```json
-{
-  "schema": "schema.binpb",
-  "out": "docs/src/content/docs/reference/api",
-  "mount": "/reference/api/",
-  "baseUrl": "https://api.example.com",
-  "title": "Shipping API",
-  "services": ["shipping.v1.ShipmentService"],
-  "sourceVersion": "v1.0.0",
-  "protocolGuide": "/protocol/connect/",
-  "examples": "examples.json",
-  "typescript": { "module": "./gen/{file}_pb.js" },
-  "go": {
-    "messageImport": "example.com/project/gen/shipping/v1",
-    "connectImport": "example.com/project/gen/shipping/v1/shippingv1connect"
-  }
-}
+```toml
+schema = "schema.binpb"
+out = "docs/src/content/docs/reference/api"
+mount = "/reference/api/"
+baseUrl = "https://api.example.com"
+title = "Shipping API"
+services = ["shipping.v1.ShipmentService"]
+sourceVersion = "v1.0.0"
+protocolGuide = "/protocol/connect/"
+examples = "examples.json"
+fieldExamples = "field-examples.json"
+
+[typescript]
+module = "./gen/{file}_pb.js"
+
+[go]
+messageImport = "example.com/project/gen/shipping/v1"
+connectImport = "example.com/project/gen/shipping/v1/shippingv1connect"
 ```
 
 ```sh
-node dist/cli.js generate --config wirelit.json
+node dist/cli.js generate --config wirelit.toml
 ```
 
 `baseUrl` is optional. Omit it for APIs that are not publicly reachable (for example a loopback or SSH-forwarded server): method pages then show path-only endpoints, curl/TypeScript/Go/grpcurl examples are not generated (configuring `typescript`, `go` or `grpc` without it is an error), and `transportNote` adds an authored Markdown note under each endpoint. Omit `sourceVersion` to leave the source line out of page footers.
 
 Paths resolve relative to the configuration file; CLI path overrides follow the same rule. `{file}` in the TypeScript module path expands to the descriptor's source path without `.proto`. For example, `shipping/v1/shipping` becomes `./gen/shipping/v1/shipping_pb.js`. Nested message schema exports are handled; imported input/output types use their defining files. TypeScript snippets target Protobuf-ES v2 and Connect v2; Go snippets target Connect-Go v1.
 
-Examples are keyed by `package.Service.Method`:
+Existing JSON configuration files still work with `--config`. Method and field example files use JSON to match the documented payloads. Method examples are keyed by `package.Service.Method`:
 
 ```json
 {
@@ -108,9 +109,34 @@ Examples are keyed by `package.Service.Method`:
 }
 ```
 
-Use `responses` for a server stream, containing the individual decoded messages. A single `request` example is currently supported only for unary and server-streaming methods. Include SDK configuration to emit client examples. Set `grpc: true` only when the actual deployment exposes gRPC; grpcurl examples require the matching descriptor set.
+Use `requests` for a client stream and `responses` for a server stream. Each is an array of individual decoded messages. Include SDK configuration to emit client examples. Set `grpc: true` only when the actual deployment exposes gRPC; grpcurl examples require the matching descriptor set.
 
 Example parsing rejects unknown fields and invalid oneofs, and normalizes JSON names, 64-bit numbers, bytes, enums, timestamps, durations, Any, and other well-known types. It does not enforce Protovalidate or application business rules. Supply meaningful examples, authentication explanations, and error semantics rather than inferring them from field names.
+
+### Examples for open payloads
+
+Wirelit requires a concrete JSON example for every published field that uses `google.protobuf.Struct`, `Value`, `ListValue`, or `Any`. An RPC example that populates the field satisfies the requirement, including through nested messages, arrays, and maps. Wirelit shows the value alongside the field. Supply a separate example for each field whose shape depends on the application.
+
+For a field that the RPC examples do not cover, add it to the optional `fieldExamples` file. The key is the qualified Protobuf field name and the value is the entire field value as JSON. A configured field example takes precedence over the value from an RPC example. For invocations without a config file, use `--examples` and `--field-examples` to pass the JSON files.
+
+```json
+{
+  "shipping.v1.Shipment.properties": { "handling": "keep upright" }
+}
+```
+
+Objects, arrays, and maps must contain a sample entry. A `Value` example can also be a JSON primitive or `null`, and an `Any` example identifies its concrete message by `@type`. If an RPC uses an open payload as its entire input or output, supply the example on that side of the RPC. Generation fails before writing pages when a required example is missing.
+
+#### Named exceptions
+
+Use `openPayloadExceptions` in `wirelit.toml` when a specific payload should be published without an example. Each entry names one qualified Protobuf field or an RPC whose entire request or response type is open. For an RPC, append `#request` or `#response` to its qualified method name. The suffix refers to the direction for both single messages and streams.
+
+```toml
+[openPayloadExceptions]
+"shipping.v1.Shipment.properties" = "Carrier-defined keys are documented in each integration guide."
+```
+
+Each entry needs a reason. Wirelit reports the name and reason as a warning when it uses the exception. Other open payloads still require examples.
 
 The `go` import configuration applies to the request message and Connect client packages of every selected method. Run separate generation configurations for services requiring different Go package mappings. TypeScript supports per-file module paths through `{file}`.
 

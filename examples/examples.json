@@ -9,7 +9,8 @@
         "createdAt": "2026-10-31T12:00:00Z",
         "metadata": { "order": "ord_456" },
         "streetAddress": "417 Example Street",
-        "estimatedTransit": "172800s"
+        "estimatedTransit": "172800s",
+        "properties": { "handling": "keep upright" }
       }
     },
     "notes": "The local example server returns this shipment. An empty identifier returns invalid_argument.",

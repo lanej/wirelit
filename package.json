@@ -33,7 +33,7 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "test": "node --import tsx --test test/*.test.ts",
     "fixture": "buf generate && buf build --as-file-descriptor-set -o examples/schema.binpb",
-    "docs:generate": "node --import tsx src/cli.ts generate --config examples/wirelit.json",
+    "docs:generate": "node --import tsx src/cli.ts generate --config examples/wirelit.toml",
     "docs:build": "npm run docs:generate && npm run build --workspace examples/site",
     "dev": "astro dev --root examples/site",
     "check": "npm run typecheck && npm test && npm run build && npm run docs:build && node scripts/check-links.mjs",
@@ -46,7 +46,8 @@
     "@bufbuild/protobuf": "2.16.0",
     "mdast-util-from-markdown": "^2.1.0",
     "mdast-util-mdx": "^3.0.0",
-    "mdast-util-to-markdown": "^2.2.1"
+    "mdast-util-to-markdown": "^2.2.1",
+    "smol-toml": "1.9.1"
   },
   "devDependencies": {
     "@bufbuild/buf": "1.75.0",

@@ -2,6 +2,8 @@ import type { JsonValue } from '@bufbuild/protobuf';
 
 export interface MethodExample {
   request?: JsonValue;
+  /** Individual JSON messages sent by a streaming client. */
+  requests?: JsonValue[];
   response?: JsonValue;
   responses?: JsonValue[];
   notes?: string;
@@ -24,14 +26,19 @@ export interface WirelitConfig {
   protocolGuide?: string;
   sourceVersion?: string;
   examples?: string;
+  /** JSON file keyed by qualified Protobuf field name. */
+  fieldExamples?: string;
+  /** Reasons for allowing missing examples at exact field or RPC direction names. */
+  openPayloadExceptions?: Record<string, string>;
   grpc?: boolean;
   typescript?: { module: string };
   go?: { messageImport: string; connectImport: string };
 }
 
-export interface GenerateOptions extends Omit<WirelitConfig, 'schema' | 'examples'> {
+export interface GenerateOptions extends Omit<WirelitConfig, 'schema' | 'examples' | 'fieldExamples'> {
   schema: Uint8Array;
   examples?: Record<string, MethodExample>;
+  fieldExamples?: Record<string, JsonValue>;
 }
 
 export interface GenerateResult {

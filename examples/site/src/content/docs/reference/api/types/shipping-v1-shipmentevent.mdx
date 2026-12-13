@@ -12,59 +12,34 @@ One event on a shipment's tracking timeline.
 
 ## Fields
 
-Field presence and validation are separate properties. Implicit scalar defaults are normally omitted in ProtoJSON.
-
 ### shipment_id
 
 Shipment identifier.
 
-| Property | Value |
-| --- | --- |
-| Protobuf name | `shipment_id` |
-| JSON name | `shipmentId` |
-| Field number | 1 |
-| Protobuf type | `string` |
-| JSON representation | String |
-| Presence | Implicit; default and absent are not distinguished |
+- **Type** `string`
+- **JSON name** `shipmentId`
 
 ### sequence
 
 A monotonic event sequence number, represented as a JSON string.
 
-| Property | Value |
-| --- | --- |
-| Protobuf name | `sequence` |
-| JSON name | `sequence` |
-| Field number | 2 |
-| Protobuf type | `int64` |
-| JSON representation | Decimal string |
-| Presence | Implicit; default and absent are not distinguished |
+- **Type** `int64`
+- **JSON encoding** Decimal string
 
 ### status
 
 Carrier lifecycle state at this event.
 
-| Property | Value |
-| --- | --- |
-| Protobuf name | `status` |
-| JSON name | `status` |
-| Field number | 3 |
-| Protobuf type | [ShipmentStatus](/reference/api/types/shipping-v1-shipmentstatus/) |
-| JSON representation | Enum name (string) |
-| Presence | Implicit; default and absent are not distinguished |
+- **Type** [ShipmentStatus](/reference/api/types/shipping-v1-shipmentstatus/)
+- **JSON encoding** Enum name (string)
 
 ### occurred_at
 
 Carrier event timestamp.
 
-| Property | Value |
-| --- | --- |
-| Protobuf name | `occurred_at` |
-| JSON name | `occurredAt` |
-| Field number | 4 |
-| Protobuf type | [Timestamp](/reference/api/types/google-protobuf-timestamp/) |
-| JSON representation | RFC 3339 string |
-| Presence | Explicit; absent is distinct from the default |
+- **Type** [Timestamp](/reference/api/types/google-protobuf-timestamp/)
+- **JSON name** `occurredAt`
+- **JSON encoding** RFC 3339 string
 
 ---
 

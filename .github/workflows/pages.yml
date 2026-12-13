@@ -25,7 +25,7 @@ jobs:
       - run: npm run build
       - run: npm run fixture
       - name: Generate MDX with the built Wirelit CLI
-        run: node dist/cli.js generate --config examples/wirelit.json
+        run: node dist/cli.js generate --config examples/wirelit.toml
       - name: Build Starlight and verify links
         run: npm run build --workspace examples/site && node scripts/check-links.mjs
         env:

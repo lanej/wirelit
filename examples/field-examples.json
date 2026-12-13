@@ -1,0 +1,7 @@
+{
+  "shipping.v1.Shipment.carrier_details": {
+    "@type": "type.googleapis.com/shipping.v1.CurrencyAmount",
+    "currency": "USD",
+    "minorUnits": "1599"
+  }
+}
