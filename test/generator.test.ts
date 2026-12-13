@@ -133,6 +133,15 @@ test('requires a concrete example for each open field before writing documentati
   assert.match(page, /### properties[\s\S]*\*\*JSON example\*\*[\s\S]*"handling": "keep upright"/);
 });
 
+test('renders explicit open payload examples in canonical ProtoJSON', () => {
+  const field = 'shipping.v1.Shipment.carrier_details';
+  const example = { '@type': 'type.googleapis.com/shipping.v1.CurrencyAmount', minor_units: 1599 };
+  const config = { ...options('/unused'), fieldExamples: { [field]: example } };
+  const page = render(readSchema(schema), config).pages.get(shipment)!;
+  assert.match(page, /"minorUnits": "1599"/);
+  assert.doesNotMatch(page, /"minor_units"/);
+});
+
 test('waives only the named field and warns only when it uses the exception', () => {
   const config = options('/unused');
   const model = readSchema(schema);

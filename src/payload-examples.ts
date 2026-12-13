@@ -1,4 +1,5 @@
-import { fromJson, type DescField, type DescMessage, type DescMethod, type JsonValue } from '@bufbuild/protobuf';
+import { fromJson, toJson, type DescField, type DescMessage, type DescMethod, type JsonValue } from '@bufbuild/protobuf';
+import { isReflectList, isReflectMap, isReflectMessage, reflect } from '@bufbuild/protobuf/reflect';
 import { symbolId, type SchemaModel } from './schema.js';
 import type { GenerateOptions, MethodExample } from './types.js';
 import { wktJson } from './well-known.js';
@@ -28,13 +29,14 @@ export function collectPayloadExamples(
   for (const [id, value] of Object.entries(explicit ?? {})) {
     const field = fields.get(id);
     if (!field) throw new Error(`fieldExamples refers to an unknown, unselected, or typed field: ${id}`);
+    let normalized: JsonValue | undefined;
     try {
-      fromJson(field.parent, { [field.jsonName]: value }, { registry: model.registry });
+      normalized = normalizeFieldExample(field, value, model.registry);
     } catch (e) {
       throw new Error(`Invalid field example for ${id}: ${e instanceof Error ? e.message : String(e)}`);
     }
-    if (!showsFieldValue(field, value)) throw new Error(`Field example for ${id} must show a concrete payload.`);
-    examples.set(field, value);
+    if (normalized === undefined || !showsFieldValue(field, normalized)) throw new Error(`Field example for ${id} must show a concrete payload.`);
+    examples.set(field, normalized);
   }
 
   const missing = new Map<string, string>();
@@ -85,6 +87,22 @@ export function collectPayloadExamples(
       }
     }
   }
+}
+
+function normalizeFieldExample(field: DescField, value: JsonValue, registry: SchemaModel['registry']): JsonValue | undefined {
+  const options = { registry };
+  // Parse with the parent descriptor to validate map keys and presence, then
+  // serialize only the field value so required siblings can be omitted.
+  const parent = reflect(field.parent, fromJson(field.parent, { [field.jsonName]: value }, options));
+  if (!parent.isSet(field)) return undefined;
+  const parsed = parent.get(field);
+  const encode = (item: unknown) => {
+    if (!isReflectMessage(item)) throw new Error('Expected a message value.');
+    return toJson(item.desc, item.message, options);
+  };
+  if (isReflectList(parsed)) return Array.from(parsed, encode);
+  if (isReflectMap(parsed)) return Object.fromEntries(Array.from(parsed, ([key, item]) => [String(key), encode(item)]));
+  return encode(parsed);
 }
 
 function fieldItems(field: DescField, value: JsonValue): JsonValue[] {
