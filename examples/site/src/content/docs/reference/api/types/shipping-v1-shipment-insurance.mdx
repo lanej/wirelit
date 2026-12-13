@@ -12,33 +12,18 @@ Insurance offered for this shipment.
 
 ## Fields
 
-Field presence and validation are separate properties. Implicit scalar defaults are normally omitted in ProtoJSON.
-
 ### coverage
 
 Selected coverage.
 
-| Property | Value |
-| --- | --- |
-| Protobuf name | `coverage` |
-| JSON name | `coverage` |
-| Field number | 1 |
-| Protobuf type | [Coverage](/reference/api/types/shipping-v1-shipment-insurance-coverage/) |
-| JSON representation | Enum name (string) |
-| Presence | Implicit; default and absent are not distinguished |
+- **Type** [Coverage](/reference/api/types/shipping-v1-shipment-insurance-coverage/)
+- **JSON encoding** Enum name (string)
 
 ### amount
 
 Maximum covered amount, in currency minor units.
 
-| Property | Value |
-| --- | --- |
-| Protobuf name | `amount` |
-| JSON name | `amount` |
-| Field number | 2 |
-| Protobuf type | [CurrencyAmount](/reference/api/types/shipping-v1-currencyamount/) |
-| JSON representation | Object |
-| Presence | Explicit; absent is distinct from the default |
+- **Type** [CurrencyAmount](/reference/api/types/shipping-v1-currencyamount/)
 
 ---
 

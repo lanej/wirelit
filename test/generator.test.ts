@@ -13,7 +13,8 @@ import { mdxjs } from 'micromark-extension-mdxjs';
 
 const schema = await readFile(new URL('../examples/schema.binpb', import.meta.url));
 const examples = JSON.parse(await readFile(new URL('../examples/examples.json', import.meta.url), 'utf8'));
-const options = (out: string): GenerateOptions => ({ schema, out, examples, mount: '/docs/reference/api/', baseUrl: 'https://api.example.com', typescript: { module: './gen/{file}_pb.js' } });
+const fieldExamples = JSON.parse(await readFile(new URL('../examples/field-examples.json', import.meta.url), 'utf8'));
+const options = (out: string): GenerateOptions => ({ schema, out, examples, fieldExamples, mount: '/docs/reference/api/', baseUrl: 'https://api.example.com', typescript: { module: './gen/{file}_pb.js' } });
 const temp = async (t: { after: (fn: () => Promise<void>) => void }) => {
   const dir = await mkdtemp(join(tmpdir(), 'wirelit-test-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -27,10 +28,21 @@ test('generates complete MDX for the complex contract and all four RPC shapes', 
   const result = await generate(options(out));
   assert.ok(result.written.length >= 22);
   const text = await readFile(join(out, shipment), 'utf8');
-  assert.match(text, /### id[\s\S]*JSON name \| `shipmentId`/);
-  assert.match(text, /### weight_mg[\s\S]*Decimal string/);
-  assert.match(text, /member of oneof `destination`/);
-  assert.match(text, /map of `string` to \[CurrencyAmount\]/);
+  assert.doesNotMatch(text, /Protobuf name|Protobuf type|Field number|\| Property/);
+  const field = (name: string) => text.split(`\n### ${name}\n`)[1]!.split(/\n(?:### |---)/)[0]!.trim();
+  assert.match(field('id'), /\*\*JSON name\*\* `shipmentId`/);
+  assert.match(field('weight_mg'), /\*\*JSON name\*\* `weightMg`\n- \*\*JSON encoding\*\* Decimal string/);
+  assert.match(field('created_at'), /\*\*Type\*\* \[Timestamp\][^\n]*\n[^\n]*\n- \*\*JSON encoding\*\* RFC 3339 string/);
+  assert.match(field('street_address'), /Only one field in `destination` can be set/);
+  assert.match(field('carrier_quotes'), /Map from `string` to \[CurrencyAmount\]/);
+  assert.match(field('events'), /\*\*Type\*\* Array of \[ShipmentEvent\]/);
+  assert.match(field('delivery_address'), /\*\*Type\*\* \[PostalAddress\]/);
+  assert.doesNotMatch(field('events') + field('carrier_quotes') + field('delivery_address'), /JSON (?:encoding|value encoding|item encoding)/);
+  assert.deepEqual(field('properties').split('\n').filter(line => line.startsWith('- ')), [
+    '- **Type** [JSON object](/docs/reference/api/types/google-protobuf-struct/)',
+  ]);
+  const request = await readFile(join(out, 'types/shipping-v1-getshipmentrequest.mdx'), 'utf8');
+  assert.match(request, /\*\*Type\*\* `boolean`\n- \*\*JSON name\*\* `includeEvents`\n- An explicit default value counts as set\./);
   assert.match(text, /Deprecated/);
   assert.ok(result.written.includes('types/shipping-v1-shipment-insurance-coverage.mdx'));
   const unary = await readFile(join(out, method), 'utf8');
@@ -104,6 +116,63 @@ test('rejects invalid JSON examples and unknown method examples before generatin
   assert.deepEqual(await readdir(out), []);
 });
 
+test('requires a concrete example for each open field before writing documentation', async t => {
+  const out = await temp(t);
+  const id = 'shipping.v1.ShipmentService.GetShipment';
+  const example = { request: {}, response: { shipment: { properties: {} } } };
+  const incomplete = { ...options(out), examples: { ...examples, [id]: example } };
+  await assert.rejects(generate(incomplete), /Open payloads require concrete JSON examples[\s\S]*shipping\.v1\.Shipment\.properties/);
+  assert.deepEqual(await readdir(out), []);
+
+  const field = 'shipping.v1.Shipment.properties';
+  await assert.rejects(generate({ ...incomplete, fieldExamples: { ...fieldExamples, [field]: 'keep upright' } }), /Invalid field example/);
+  const result = await generate({ ...incomplete, fieldExamples: { ...fieldExamples, [field]: { handling: 'keep upright' } } });
+  assert.ok(result.written.includes(shipment));
+  const page = await readFile(join(out, shipment), 'utf8');
+  assert.match(page, /\*\*JSON example\*\*[\s\S]*"@type": "type\.googleapis\.com\/shipping\.v1\.CurrencyAmount"/);
+  assert.match(page, /### properties[\s\S]*\*\*JSON example\*\*[\s\S]*"handling": "keep upright"/);
+});
+
+test('waives only the named field and warns only when it uses the exception', () => {
+  const config = options('/unused');
+  const model = readSchema(schema);
+  const field = 'shipping.v1.Shipment.properties';
+  const reason = 'Carrier-specific keys are documented in each integration guide.';
+  const openPayloadExceptions = { [field]: reason };
+  const rendered = render(model, { ...config, examples: undefined, openPayloadExceptions });
+  assert.ok(rendered.warnings.includes('Open payload example waived for ' + field + '. ' + reason));
+  assert.throws(() => render(model, { ...config, examples: undefined, fieldExamples: undefined, openPayloadExceptions }), /Shipment\.carrier_details/);
+  assert.throws(() => render(model, { ...config, openPayloadExceptions: { [field]: ' ' } }), /needs a reason/);
+  assert.throws(() => render(model, { ...config, openPayloadExceptions: { 'shipping.v1.Shipment.*': reason } }), /must name an open field or an open RPC direction/);
+  assert.ok(!render(model, { ...config, openPayloadExceptions }).warnings.some(warning => warning.includes(field)));
+});
+
+test('requires method examples in both directions of a stream with open payloads', () => {
+  const set = fromBinary(FileDescriptorSetSchema, schema);
+  const file = set.file.find(file => file.package === 'shipping.v1' && file.service.length)!;
+  const method = file.service[0]!.method.find(method => method.name === 'SyncEvents')!;
+  method.inputType = '.google.protobuf.ListValue';
+  method.outputType = '.google.protobuf.Value';
+  const model = readSchema(toBinary(FileDescriptorSetSchema, set));
+  const id = 'shipping.v1.ShipmentService.SyncEvents';
+  const config = options('/unused');
+  assert.throws(() => render(model, config), /SyncEvents#request \(google\.protobuf\.ListValue\)[\s\S]*SyncEvents#response \(google\.protobuf\.Value\)/);
+  assert.throws(() => render(model, { ...config, examples: { ...examples, [id]: { requests: [[]], responses: [null] } } }), /SyncEvents#request/);
+
+  const responseId = id + '#response';
+  const requestId = id + '#request';
+  const responseException = { [responseId]: 'The response is supplied by a connected carrier.' };
+  assert.throws(() => render(model, { ...config, openPayloadExceptions: responseException }), /SyncEvents#request/);
+  const withExceptions = render(model, { ...config, openPayloadExceptions: { ...responseException, [requestId]: 'Requests are captured from the carrier feed.' } });
+  assert.ok(withExceptions.warnings.some(warning => warning.includes(requestId)));
+  assert.ok(withExceptions.warnings.some(warning => warning.includes(responseId)));
+
+  const example = { requests: [[{ sequence: 42 }]], responses: [null] };
+  const page = render(model, { ...config, examples: { ...examples, [id]: example } }).pages.get('services/shipping-v1-shipmentservice/syncevents.mdx')!;
+  assert.match(page, /## Streamed request messages[\s\S]*"sequence": 42/);
+  assert.match(page, /## Streamed messages[\s\S]*\nnull\n/);
+});
+
 test('uses ProtoJSON conversion for exact integers, bytes, timestamps, oneofs, and Any', () => {
   const model = readSchema(schema);
   const type = model.registry.getMessage('shipping.v1.Shipment')!;
@@ -111,6 +180,7 @@ test('uses ProtoJSON conversion for exact integers, bytes, timestamps, oneofs, a
   assert.throws(() => render(model, { ...options('/unused'), examples: invalid }), /cannot set multiple oneof fields|oneof/i);
   const valid = { 'shipping.v1.ShipmentService.GetShipment': { request: {}, response: { shipment: {
     weightMg: '18446744073709551615', proofOfDelivery: 'YWJj', createdAt: '2026-01-01T00:00:00Z',
+    properties: { handling: 'keep upright' },
     carrierDetails: { '@type': 'type.googleapis.com/shipping.v1.CurrencyAmount', currency: 'USD', minorUnits: '9007199254740993' },
   } } } };
   const page = render(model, { ...options('/unused'), examples: valid }).pages.get(method)!;

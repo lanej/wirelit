@@ -24,6 +24,7 @@ before(async () => {
 after(() => new Promise<void>((resolve, reject) => { server.close(e => e ? reject(e) : resolve()); server.closeAllConnections(); }));
 const execute = promisify(execFile);
 const examples = JSON.parse(await readFile(new URL('../examples/examples.json', import.meta.url), 'utf8'));
+const fieldExamples = JSON.parse(await readFile(new URL('../examples/field-examples.json', import.meta.url), 'utf8'));
 
 test('HTTP JSON, binary Connect, and streaming use the documented contract', async () => {
   const path = `${baseUrl}/shipping.v1.ShipmentService/GetShipment`;
@@ -44,7 +45,7 @@ test('HTTP JSON, binary Connect, and streaming use the documented contract', asy
 test('generated curl and TypeScript examples execute unchanged against a real server', async t => {
   const schema = await readFile(new URL('../examples/schema.binpb', import.meta.url));
   const model = readSchema(schema);
-  const config: GenerateOptions = { schema, out: '/unused', mount: '/reference/api/', baseUrl, examples, typescript: { module: './gen/{file}_pb.js' } };
+  const config: GenerateOptions = { schema, out: '/unused', mount: '/reference/api/', baseUrl, examples, fieldExamples, typescript: { module: './gen/{file}_pb.js' } };
   const rendered = render(model, config);
   for (const method of model.services[0]!.methods.filter(m => m.methodKind === 'unary' || m.methodKind === 'server_streaming')) {
     const snippets = examplesFor(method, examples[`shipping.v1.ShipmentService.${method.name}`].request, config);

@@ -12,59 +12,31 @@ An address shared across services, defined in a separate source file.
 
 ## Fields
 
-Field presence and validation are separate properties. Implicit scalar defaults are normally omitted in ProtoJSON.
-
 ### lines
 
 Street and unit lines, in display order.
 
-| Property | Value |
-| --- | --- |
-| Protobuf name | `lines` |
-| JSON name | `lines` |
-| Field number | 1 |
-| Protobuf type | repeated `string` |
-| JSON representation | Array of string values |
-| Presence | Collection; empty and absent are not distinguished |
+- **Type** Array of `string`
 
 ### city
 
 City or locality.
 
-| Property | Value |
-| --- | --- |
-| Protobuf name | `city` |
-| JSON name | `city` |
-| Field number | 2 |
-| Protobuf type | `string` |
-| JSON representation | String |
-| Presence | Implicit; default and absent are not distinguished |
+- **Type** `string`
 
 ### postal_code
 
 Postal code, including letters or leading zeros.
 
-| Property | Value |
-| --- | --- |
-| Protobuf name | `postal_code` |
-| JSON name | `postalCode` |
-| Field number | 3 |
-| Protobuf type | `string` |
-| JSON representation | String |
-| Presence | Implicit; default and absent are not distinguished |
+- **Type** `string`
+- **JSON name** `postalCode`
 
 ### country_code
 
 ISO country code supplied by the application.
 
-| Property | Value |
-| --- | --- |
-| Protobuf name | `country_code` |
-| JSON name | `countryCode` |
-| Field number | 4 |
-| Protobuf type | `string` |
-| JSON representation | String |
-| Presence | Implicit; default and absent are not distinguished |
+- **Type** `string`
+- **JSON name** `countryCode`
 
 ---
 

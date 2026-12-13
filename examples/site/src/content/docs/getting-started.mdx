@@ -56,7 +56,7 @@ Add a reference group to your existing sidebar:
 { label: 'API reference', items: [{ autogenerate: { directory: 'reference/api' } }] }
 ```
 
-A JSON configuration file can select services and supply example files, a source version, and client import paths. Configuration paths resolve relative to the configuration file. See `examples/wirelit.json` in the repository.
+A TOML configuration file can select services and supply example files, a source version, and client import paths. Configuration paths resolve relative to the configuration file. See `examples/wirelit.toml` in the repository.
 
 Examples are keyed by fully qualified method name. They are parsed and serialized using the actual Protobuf message schemas. Invalid fields, incompatible values, and invalid oneof combinations fail generation.
 

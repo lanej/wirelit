@@ -1,12 +1,17 @@
-import { fromJson, toJson, type DescEnum, type DescField, type DescMessage, type DescMethod, type DescService, type JsonValue } from '@bufbuild/protobuf';
+import { fromJson, ScalarType, toJson, type DescEnum, type DescField, type DescMessage, type DescMethod, type DescService, type JsonValue } from '@bufbuild/protobuf';
+import { FeatureSet_FieldPresence } from '@bufbuild/protobuf/wkt';
 import type { SchemaModel } from './schema.js';
 import { symbolId, symbolPath } from './schema.js';
 import { attribute, cell, fence, literal, markdown } from './markdown.js';
+import { collectPayloadExamples } from './payload-examples.js';
 import { examplesFor } from './snippets.js';
 import type { GenerateOptions, MethodExample } from './types.js';
 import { wktJson } from './well-known.js';
 
-const scalarNames: Record<number, string> = { 1: 'double', 2: 'float', 3: 'int64', 4: 'uint64', 5: 'int32', 6: 'fixed64', 7: 'fixed32', 8: 'bool', 9: 'string', 12: 'bytes', 13: 'uint32', 15: 'sfixed32', 16: 'sfixed64', 17: 'sint32', 18: 'sint64' };
+const scalarNames: Record<number, string> = { 1: 'double', 2: 'float', 3: 'int64', 4: 'uint64', 5: 'int32', 6: 'fixed64', 7: 'fixed32', 8: 'boolean', 9: 'string', 12: 'bytes', 13: 'uint32', 15: 'sfixed32', 16: 'sfixed64', 17: 'sint32', 18: 'sint64' };
+const jsonShapeTypes = new Set([
+  'google.protobuf.Struct', 'google.protobuf.Value', 'google.protobuf.ListValue', 'google.protobuf.Empty',
+]);
 const longTypes = new Set([3, 4, 6, 16, 18]);
 const shapeNames = { unary: 'Unary', server_streaming: 'Server streaming', client_streaming: 'Client streaming', bidi_streaming: 'Bidirectional streaming' };
 
@@ -18,11 +23,15 @@ export function render(model: SchemaModel, config: GenerateOptions): Rendered {
   const segments = config.mount.split('/').filter(Boolean);
   const root = '/' + segments.join('/') + (segments.length ? '/' : '');
   const href = (s: DescService | DescMethod | DescMessage | DescEnum) => `${root}${symbolPath(s)}/`;
-  const link = (s: DescService | DescMethod | DescMessage | DescEnum) => `[${s.name}](${href(s)})`;
+  const link = (s: DescService | DescMethod | DescMessage | DescEnum, label = s.name) => `[${label}](${href(s)})`;
   const metadata = `${config.sourceVersion === undefined ? '' : `Source: ${literal(config.sourceVersion)} · `}Generator: ${literal('Wirelit 0.1.0')}`;
   const warnings = [...model.warnings];
-  const knownMethods = new Set(model.services.flatMap(s => s.methods.map(symbolId)));
+  const methods = model.services.flatMap(service => service.methods);
+  const knownMethods = new Set(methods.map(symbolId));
   for (const id of Object.keys(config.examples ?? {})) if (!knownMethods.has(id)) throw new Error(`Example refers to an unselected or unknown method: ${id}`);
+  const methodExamples = new Map(methods.map(method => [method, normalizedExample(method)]));
+  const { examples: payloadExamples, warnings: payloadWarnings } = collectPayloadExamples(model, methodExamples, config);
+  warnings.push(...payloadWarnings);
   function add(path: string, title: string, content: string, order?: number) {
     if (routes.has(path.toLowerCase())) throw new Error(`Generated route collision: ${path}`);
     routes.add(path.toLowerCase());
@@ -39,21 +48,29 @@ export function render(model: SchemaModel, config: GenerateOptions): Rendered {
   function normalizedExample(m: DescMethod): MethodExample | undefined {
     const input = config.examples?.[symbolId(m)];
     if (!input) return;
-    if (m.proto.clientStreaming && input.request !== undefined) throw new Error(`Use a streaming client example for ${symbolId(m)}; a single request is misleading.`);
+    if (m.proto.clientStreaming && input.request !== undefined) throw new Error(`Use requests for client streaming method ${symbolId(m)}.`);
+    if (!m.proto.clientStreaming && input.requests !== undefined) throw new Error(`Use request for single request method ${symbolId(m)}.`);
     if (m.proto.serverStreaming && input.response !== undefined) throw new Error(`Use responses, not response, for streaming method ${symbolId(m)}.`);
     if (!m.proto.serverStreaming && input.responses !== undefined) throw new Error(`Use response, not responses, for unary response method ${symbolId(m)}.`);
+    function stream(values: JsonValue[] | undefined, type: DescMessage, direction: string) {
+      if (values === undefined) return;
+      const context = `${symbolId(m)} stream ${direction}`;
+      if (!Array.isArray(values)) throw new Error(`Invalid ${context}: expected an array of messages.`);
+      return values.map((value, index) => canonical(type, value, `${context}[${index}]`));
+    }
     return {
       ...input,
       request: input.request === undefined ? undefined : canonical(m.input, input.request, `${symbolId(m)} request`),
+      requests: stream(input.requests, m.input, 'request'),
       response: input.response === undefined ? undefined : canonical(m.output, input.response, `${symbolId(m)} response`),
-      responses: input.responses?.map(v => canonical(m.output, v, `${symbolId(m)} stream response`)),
+      responses: stream(input.responses, m.output, 'response'),
     };
   }
   add('index', config.title ?? 'API reference', `The Connect API contract, generated from Protobuf.\n\n## Services\n\n${model.services.map(s => `- ${link(s)} — ${cell(markdown(model.comment(s).split('\n')[0] ?? ''))}`).join('\n')}\n\n## Message and enum types\n\n${model.types.map(t => `- ${link(t)} — ${literal(t.typeName)}`).join('\n')}`, 0);
   for (const service of model.services) {
     add(symbolPath(service), service.name, `${literal(service.typeName)}\n\n${description(service)}\n\n## Methods\n\n| Method | Shape | Request | Response |\n| --- | --- | --- | --- |\n${service.methods.map(m => `| ${link(m)} | ${shapeNames[m.methodKind]} | ${link(m.input)} | ${link(m.output)} |`).join('\n')}`);
     for (const method of service.methods) {
-      const example = normalizedExample(method);
+      const example = methodExamples.get(method);
       const snippets = examplesFor(method, example?.request, config);
       // Linked types are part of the signature, rather than repeated below it.
       // Semantic HTML works in MDX without a custom runtime or highlighter plugin.
@@ -66,6 +83,7 @@ export function render(model: SchemaModel, config: GenerateOptions): Rendered {
       if (config.protocolGuide) content += `\n\nSee [protocol behavior](${config.protocolGuide}) for metadata, deadlines, errors, cancellation, and streaming.`;
       if (example?.notes) content += `\n\n${markdown(example.notes)}`;
       if (example?.request !== undefined) content += `\n\n## Request example\n\n${fence(JSON.stringify(example.request, null, 2), 'json')}`;
+      if (example?.requests?.length) content += `\n\n## Streamed request messages\n\n${example.requests.map(v => fence(JSON.stringify(v, null, 2), 'json')).join('\n\n')}`;
       if (snippets.length) {
         content = `import { Tabs, TabItem } from '@astrojs/starlight/components';\n\n${content}\n\n## Calling this method\n\n<Tabs>\n${snippets.map(s => `<TabItem label=${JSON.stringify(s.label)}>\n\n${fence(s.code, s.language)}\n\n</TabItem>`).join('\n')}\n</Tabs>`;
       } else {
@@ -85,9 +103,13 @@ export function render(model: SchemaModel, config: GenerateOptions): Rendered {
     } else if (Object.hasOwn(wktJson, type.typeName)) {
       content += `\n\n## JSON representation\n\n${wktJson[type.typeName] ?? 'See the Protobuf well-known type specification.'}\n\nSee the [ProtoJSON format](https://protobuf.dev/programming-guides/json/) for the complete encoding rules.`;
     } else {
-      content += '\n\n## Fields\n\nField presence and validation are separate properties. Implicit scalar defaults are normally omitted in ProtoJSON.\n';
+      content += '\n\n## Fields\n';
       for (const field of type.fields) {
-        content += `\n### ${field.name}\n\n${description(field)}\n\n| Property | Value |\n| --- | --- |\n| Protobuf name | ${literal(field.name)} |\n| JSON name | ${literal(field.jsonName)} |\n| Field number | ${field.number} |\n| Protobuf type | ${fieldType(field, link)} |\n| JSON representation | ${fieldJson(field)} |\n| Presence | ${presence(field)} |\n`;
+        const intro = description(field);
+        const details = fieldDetails(field, link);
+        content += `\n### ${field.name}\n\n${intro ? `${intro}\n\n` : ''}${details.map(detail => `- ${detail}`).join('\n')}\n`;
+        const example = payloadExamples.get(field);
+        if (example !== undefined) content += `\n**JSON example**\n\n${fence(JSON.stringify(example, null, 2), 'json')}\n`;
         const rules = model.rules(field);
         if (rules !== undefined) content += `\n**Protovalidate rules**\n\nThese are declared validation constraints. JSON serialization does not enforce them.\n\n${fence(JSON.stringify(rules, null, 2), 'json')}\n`;
       }
@@ -97,24 +119,38 @@ export function render(model: SchemaModel, config: GenerateOptions): Rendered {
   return { pages, warnings };
 }
 
-function fieldType(field: DescField, link: (s: DescMessage | DescEnum) => string): string {
-  const value = field.message ? link(field.message) : field.enum ? link(field.enum) : literal(scalarNames[field.scalar ?? 0] ?? 'unknown');
-  if (field.fieldKind === 'map') return `map of ${literal(scalarNames[field.mapKey] ?? 'string')} to ${value}`;
-  return field.fieldKind === 'list' ? `repeated ${value}` : value;
+function fieldDetails(field: DescField, link: (s: DescMessage | DescEnum, label?: string) => string): string[] {
+  const type = field.message ?? field.enum;
+  const jsonShape = type && jsonShapeTypes.has(type.typeName) ? wktJson[type.typeName] : undefined;
+  const value = type ? link(type, jsonShape) : literal(scalarName(field.scalar));
+  let shape = value;
+  if (field.fieldKind === 'list') shape = `Array of ${value}`;
+  if (field.fieldKind === 'map') shape = `Map from ${literal(scalarName(field.mapKey))} to ${value}`;
+
+  const details = [`**Type** ${shape}`];
+  if (field.jsonName !== field.name) details.push(`**JSON name** ${literal(field.jsonName)}`);
+  const encoding = jsonShape ? undefined : fieldJsonEncoding(field);
+  if (encoding) {
+    const label = field.fieldKind === 'list' ? 'JSON item encoding' : field.fieldKind === 'map' ? 'JSON value encoding' : 'JSON encoding';
+    details.push(`**${label}** ${encoding}`);
+  }
+  if (field.fieldKind === 'map' && field.mapKey !== ScalarType.STRING) details.push('JSON object keys are strings.');
+  if (field.oneof) details.push(`Only one field in ${literal(field.oneof.name)} can be set.`);
+  else if (field.presence === FeatureSet_FieldPresence.LEGACY_REQUIRED) details.push('Required by the Protobuf schema.');
+  else if (field.presence === FeatureSet_FieldPresence.EXPLICIT && (field.fieldKind === 'scalar' || field.fieldKind === 'enum')) {
+    details.push('An explicit default value counts as set.');
+  }
+  return details;
 }
 
-function fieldJson(field: DescField): string {
-  let value = field.message ? (wktJson[field.message.typeName] ?? 'Object')
-    : field.enum ? 'Enum name (string)'
-    : longTypes.has(field.scalar ?? 0) ? 'Decimal string'
-    : field.scalar === 12 ? 'Base64 string' : field.scalar === 9 ? 'String' : field.scalar === 8 ? 'Boolean' : 'Number';
-  if (field.fieldKind === 'map') value = `Object with string keys and ${value.toLowerCase()} values`;
-  if (field.fieldKind === 'list') value = `Array of ${value.toLowerCase()} values`;
-  return value;
+function scalarName(scalar: number | undefined): string {
+  return scalarNames[scalar ?? 0] ?? 'unknown';
 }
 
-function presence(field: DescField): string {
-  if (field.oneof) return `Explicit; member of oneof ${literal(field.oneof.name)}`;
-  if (field.fieldKind === 'list' || field.fieldKind === 'map') return 'Collection; empty and absent are not distinguished';
-  return field.presence === 2 ? 'Implicit; default and absent are not distinguished' : field.presence === 3 ? 'Required by the Protobuf schema' : 'Explicit; absent is distinct from the default';
+function fieldJsonEncoding(field: DescField): string | undefined {
+  if (field.message) return wktJson[field.message.typeName];
+  if (field.enum) return field.enum.typeName === 'google.protobuf.NullValue' ? '`null`' : 'Enum name (string)';
+  if (longTypes.has(field.scalar ?? 0)) return 'Decimal string';
+  if (field.scalar === ScalarType.BYTES) return 'Base64 string';
+  return undefined;
 }
