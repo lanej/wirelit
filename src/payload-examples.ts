@@ -2,7 +2,7 @@ import { fromJson, toJson, type DescField, type DescMessage, type DescMethod, ty
 import { isReflectList, isReflectMap, isReflectMessage, reflect } from '@bufbuild/protobuf/reflect';
 import { symbolId, type SchemaModel } from './schema.js';
 import type { GenerateOptions, MethodExample } from './types.js';
-import { wktJson } from './well-known.js';
+import { wellKnownFormats } from './well-known.js';
 
 const openTypes = new Set([
   'google.protobuf.Struct', 'google.protobuf.Value', 'google.protobuf.ListValue', 'google.protobuf.Any',
@@ -16,7 +16,7 @@ export function collectPayloadExamples(
   const { fieldExamples: explicit, openPayloadExceptions: exceptions } = config;
   const fields = new Map<string, DescField>();
   for (const type of model.types) {
-    if (type.kind !== 'message' || Object.hasOwn(wktJson, type.typeName)) continue;
+    if (type.kind !== 'message' || wellKnownFormats.has(type.typeName)) continue;
     for (const field of type.fields) {
       if (field.message && openTypes.has(field.message.typeName)) fields.set(symbolId(field), field);
     }
@@ -76,7 +76,7 @@ export function collectPayloadExamples(
   }
 
   function visit(type: DescMessage, value: JsonValue | undefined) {
-    if (!isJsonObject(value) || Object.hasOwn(wktJson, type.typeName)) return;
+    if (!isJsonObject(value) || wellKnownFormats.has(type.typeName)) return;
     for (const field of type.fields) {
       if (!field.message || !Object.hasOwn(value, field.jsonName)) continue;
       const fieldValue = value[field.jsonName]!;

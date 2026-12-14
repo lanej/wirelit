@@ -4,7 +4,7 @@ import {
   type DescMethod, type DescService, type FileRegistry, type JsonValue, type Message,
 } from '@bufbuild/protobuf';
 import { FileDescriptorSetSchema, type DescriptorProto, type FileDescriptorProto } from '@bufbuild/protobuf/wkt';
-import { wktJson } from './well-known.js';
+import { wellKnownFormats } from './well-known.js';
 
 export type Symbol = DescService | DescMethod | DescMessage | DescEnum | DescField | DescEnumValue;
 export interface SchemaModel {
@@ -33,7 +33,7 @@ export function readSchema(bytes: Uint8Array, selected?: string[]): SchemaModel 
   function visit(type: DescMessage | DescEnum) {
     if (reached.has(type.typeName)) return;
     reached.set(type.typeName, type);
-    if (type.kind === 'message' && !Object.hasOwn(wktJson, type.typeName)) {
+    if (type.kind === 'message' && !wellKnownFormats.has(type.typeName)) {
       for (const field of type.fields) {
         if (field.message) visit(field.message);
         if (field.enum) visit(field.enum);

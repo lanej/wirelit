@@ -30,19 +30,22 @@ test('generates complete MDX for the complex contract and all four RPC shapes', 
   const text = await readFile(join(out, shipment), 'utf8');
   assert.doesNotMatch(text, /Protobuf name|Protobuf type|Field number|\| Property/);
   const field = (name: string) => text.split(`\n### ${name}\n`)[1]!.split(/\n(?:### |---)/)[0]!.trim();
-  assert.match(field('id'), /\*\*JSON name\*\* `shipmentId`/);
-  assert.match(field('weight_mg'), /\*\*JSON name\*\* `weightMg`\n- \*\*JSON encoding\*\* Decimal string/);
-  assert.match(field('created_at'), /\*\*Type\*\* \[Timestamp\][^\n]*\n[^\n]*\n- \*\*JSON encoding\*\* RFC 3339 string/);
+  assert.match(field('id'), /"JSON shipmentId"/);
+  assert.match(field('weight_mg'), /"uint64"[\s\S]*"JSON weightMg · Decimal string"/);
+  assert.match(field('created_at'), /href="https:\/\/protobuf\.dev\/reference\/protobuf\/google\.protobuf\/#timestamp"[^>]*>\{"Timestamp"\}<\/a>/);
+  assert.match(field('created_at'), /"JSON createdAt · RFC 3339 string"/);
+  assert.match(field('estimated_transit'), /href="https:\/\/protobuf\.dev\/reference\/protobuf\/google\.protobuf\/#duration"[^>]*>\{"Duration"\}<\/a>/);
+  assert.match(field('estimated_transit'), /"JSON estimatedTransit · Duration string"/);
   assert.match(field('street_address'), /Only one field in `destination` can be set/);
-  assert.match(field('carrier_quotes'), /Map from `string` to \[CurrencyAmount\]/);
-  assert.match(field('events'), /\*\*Type\*\* Array of \[ShipmentEvent\]/);
-  assert.match(field('delivery_address'), /\*\*Type\*\* \[PostalAddress\]/);
-  assert.doesNotMatch(field('events') + field('carrier_quotes') + field('delivery_address'), /JSON (?:encoding|value encoding|item encoding)/);
-  assert.deepEqual(field('properties').split('\n').filter(line => line.startsWith('- ')), [
-    '- **Type** [JSON object](/docs/reference/api/types/google-protobuf-struct/)',
-  ]);
+  assert.match(field('carrier_quotes'), /href="[^"]+shipping-v1-currencyamount\/"[^>]*>\{"map<string, CurrencyAmount>"\}/);
+  assert.match(field('events'), /href="[^"]+shipping-v1-shipmentevent\/"[^>]*>\{"ShipmentEvent\[\]"\}/);
+  assert.match(field('delivery_address'), /href="[^"]+shipping-v1-postaladdress\/"[^>]*>\{"PostalAddress"\}/);
+  assert.match(field('metadata'), /href="https:\/\/protobuf\.dev\/programming-guides\/proto3\/#scalar"[^>]*>\{"map<string, string>"\}/);
+  assert.match(field('properties'), /href="https:\/\/protobuf\.dev\/reference\/protobuf\/google\.protobuf\/#struct"[^>]*>\{"JSON object"\}<\/a>/);
+  assert.match(field('carrier_quotes'), /"JSON carrierQuotes"/);
+  for (const name of ['events', 'properties']) assert.doesNotMatch(field(name), /wirelit-field-pill--json/);
   const request = await readFile(join(out, 'types/shipping-v1-getshipmentrequest.mdx'), 'utf8');
-  assert.match(request, /\*\*Type\*\* `boolean`\n- \*\*JSON name\*\* `includeEvents`\n- An explicit default value counts as set\./);
+  assert.match(request, /"bool"[\s\S]*"JSON includeEvents"[\s\S]*An explicit default value counts as set\./);
   assert.match(text, /Deprecated/);
   assert.ok(result.written.includes('types/shipping-v1-shipment-insurance-coverage.mdx'));
   const unary = await readFile(join(out, method), 'utf8');
@@ -64,6 +67,33 @@ test('generates complete MDX for the complex contract and all four RPC shapes', 
     assert.equal(signature.split('<strong>returns</strong>')[0]!.includes('(<strong>stream</strong> <a'), name !== 'watchshipment');
     assert.equal(signature.includes('<strong>returns</strong> (<strong>stream</strong> <a'), name !== 'uploadevents');
   }
+});
+
+test('uses operation links and search to expose models without a type catalog', () => {
+  const model = readSchema(schema);
+  const { pages, warnings } = render(model, options('/unused'));
+  const index = pages.get('index.mdx')!;
+  assert.match(index, /\[ShipmentService\]\(\/docs\/reference\/api\/services\/shipping-v1-shipmentservice\/\) — Manage shipments/);
+  assert.doesNotMatch(index, /Data types|Message and enum types|google\.protobuf\.Duration/);
+  assert.equal(pages.has('data-types.mdx'), false);
+  const modelPage = pages.get(shipment)!;
+  assert.match(modelPage, /\nsidebar:\n  hidden: true\n/);
+  assert.doesNotMatch(modelPage, /pagefind: false/);
+  assert.match(modelPage, /\[API reference\]\(\/docs\/reference\/api\/\)/);
+  assert.match(modelPage, /\[GetShipmentResponse\].*`shipment`/);
+  assert.match(pages.get('services/shipping-v1-shipmentservice.mdx')!, /\[WatchShipment\].*Server streaming — Watch carrier events/);
+  assert.match(pages.get(method)!, /## Examples\n\n[\s\S]*### Calling this method[\s\S]*### Request example[\s\S]*### Response example/);
+  const sync = pages.get('services/shipping-v1-shipmentservice/syncevents.mdx')!;
+  assert.doesNotMatch(sync, /## Examples|no idempotency guarantee/);
+  assert.ok(warnings.some(warning => warning.endsWith('ShipmentService.SyncEvents.')));
+  assert.match(pages.get('types/shipping-v1-shipmentevent.mdx')!, /\[ShipmentService.SyncEvents\].*Request and response/);
+  const duration = pages.get('types/google-protobuf-duration.mdx')!;
+  assert.match(duration, /\npagefind: false\nsidebar:\n  hidden: true\n/);
+  assert.match(duration, /## JSON representation[\s\S]*\[Duration reference\]\(https:\/\/protobuf\.dev\/reference\/protobuf\/google\.protobuf\/#duration\)/);
+  assert.match(duration, /## Used by[\s\S]*\[Shipment\].*`estimated_transit`/);
+  const request = pages.get('types/shipping-v1-getshipmentrequest.mdx')!;
+  assert.match(request, /href="https:\/\/protobuf\.dev\/reference\/protobuf\/google\.protobuf\/#field-mask"/);
+  assert.match(request, /\[ShipmentService\.GetShipment\].*Request/);
 });
 
 test('generation is deterministic and preserves authored pages and unchanged timestamps', async t => {
@@ -178,8 +208,10 @@ test('requires method examples in both directions of a stream with open payloads
 
   const example = { requests: [[{ sequence: 42 }]], responses: [null] };
   const page = render(model, { ...config, examples: { ...examples, [id]: example } }).pages.get('services/shipping-v1-shipmentservice/syncevents.mdx')!;
-  assert.match(page, /## Streamed request messages[\s\S]*"sequence": 42/);
-  assert.match(page, /## Streamed messages[\s\S]*\nnull\n/);
+  assert.match(page, /href="https:\/\/protobuf\.dev\/reference\/protobuf\/google\.protobuf\/#list-value"/);
+  assert.match(page, /href="https:\/\/protobuf\.dev\/reference\/protobuf\/google\.protobuf\/#value"/);
+  assert.match(page, /### Streamed request messages[\s\S]*"sequence": 42/);
+  assert.match(page, /### Streamed messages[\s\S]*\nnull\n/);
 });
 
 test('uses ProtoJSON conversion for exact integers, bytes, timestamps, oneofs, and Any', () => {

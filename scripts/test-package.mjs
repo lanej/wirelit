@@ -48,7 +48,7 @@ try {
   assert.match(second.stdout, /0 written/);
   assert.equal(await readFile(join(dir, 'docs/guide.mdx'), 'utf8'), 'Authored guide');
   const generated = await readFile(join(dir, 'docs/reference/api/types/shipping-v1-shipment.mdx'), 'utf8');
-  assert.match(generated, /\*\*JSON name\*\* `shipmentId`/);
+  assert.match(generated, /wirelit-field-pill--json">\{"JSON shipmentId"\}/);
   assert.match(generated, /"handling": "keep upright"/);
   assert.ok(!generated.includes('@lanej/wirelit'));
   await exec(process.execPath, ['--input-type=module', '-e', "import { generate } from '@lanej/wirelit'; if(typeof generate !== 'function') throw Error('missing export')"], { cwd: dir });
