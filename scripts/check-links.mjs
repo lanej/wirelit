@@ -17,6 +17,12 @@ const failures = [];
 for (const [route, html] of pages) {
   for (const [, raw] of html.matchAll(/href="([^"]+)"/g)) {
     const href = raw.replace(/&amp;/g, '&');
+    if (href.startsWith('#')) {
+      if (href.length > 1 && !html.includes(`id="${decodeURIComponent(href.slice(1))}"`)) {
+        failures.push(`${route}: missing same-page anchor ${href}`);
+      }
+      continue;
+    }
     if (!href.startsWith('/') || href.startsWith('//')) continue;
     if (base && !href.startsWith(base + '/')) { failures.push(`${route}: missing base path: ${href}`); continue; }
     const url = new URL(href.slice(base.length), 'https://example.test');

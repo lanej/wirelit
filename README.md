@@ -9,7 +9,7 @@ Wirelit documents the Protobuf RPC contract and its Connect HTTP/JSON representa
 ## What it generates
 
 - Service overviews and method pages with Protobuf signatures and streaming shapes.
-- Linked message and enum references with field descriptions, types, JSON naming and encoding differences, oneof groups, and deprecations.
+- Linked type pills beside field headings, with JSON naming and encoding differences, field descriptions, oneof groups, and deprecations.
 - Curated JSON request and response examples normalized with the actual Protobuf serializer.
 - Executable curl, TypeScript (Node), and Go examples for unary and server-streaming methods when configured.
 - Accurate contract pages for client and bidirectional streaming, with explicit labels when runnable examples are absent.
@@ -44,6 +44,10 @@ protoc --include_imports --include_source_info \
 ```
 
 Wirelit reports missing comments when source information is absent. The installed CLI supports `--help` and `--version`.
+
+## Reference layout
+
+The reference starts with services and their operations. Follow an operation’s request and response links to the relevant models, then follow links through their fields. Model pages explain application meaning and link back to where the model is used. Scalar and standard Protobuf type links open the official reference.
 
 ## Fit into an existing Starlight site
 

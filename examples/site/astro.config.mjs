@@ -27,9 +27,6 @@ export default defineConfig({
           { slug: 'reference/api/services/shipping-v1-shipmentservice' },
           { autogenerate: { directory: 'reference/api/services/shipping-v1-shipmentservice' } },
         ] },
-        { label: 'Messages and enums', collapsed: true, items: [
-          { autogenerate: { directory: 'reference/api/types' } },
-        ] },
       ] },
     ],
   })],
