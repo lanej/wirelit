@@ -19,11 +19,11 @@ The output contains actual prose, Markdown tables, headings, code fences, and st
 
 ## Build and run
 
-This initial version is installed from source and has not been published to npm. Use Node.js 22.12 or newer.
+This initial version is installed from source and has not been published to npm. Use Bun 1.5.0 to install and build, and Node.js 22.12 or newer to run the generator.
 
 ```sh
-npm ci
-npm run build
+bun install --frozen-lockfile
+bun run build
 
 node dist/cli.js generate \
   --schema schema.binpb \
@@ -152,18 +152,22 @@ Writes are atomic per file, not a filesystem-wide transaction. Run a single gene
 
 ## Develop and test
 
+The example documentation site requires Node.js 22.23.4 or newer (CI uses Node.js 24); the generator itself supports Node.js 22.12 or newer.
+
 ```sh
-npm ci
-npm run fixture          # Compile the complex sample and TypeScript clients
-npm run check            # Types, tests, package build, Starlight build, links
-npm run test:package     # Install the tarball into a clean consumer
-npm run example:server  # Start the local Connect fixture on port 8080
-npm run dev             # Open the documentation project locally
+bun install --frozen-lockfile
+bun run fixture          # Compile the complex sample and TypeScript clients
+bun run check            # Types, tests, package build, Starlight build, links
+bun run test:package     # Install the tarball into a clean consumer
+bun run example:server  # Start the local Connect fixture on port 8080
+bun run dev             # Open the documentation project locally
 ```
+
+The root package overrides for `svgo` temporarily select patched `css-select` and `css-what` versions for the documentation toolchain. Remove the overrides when SVGO publishes compatible patched ranges; `bun run check` exercises CSS selector matching and serialization through Astro's SVGO instance.
 
 The complex schema includes imports, nested messages and enums, all four RPC shapes, explicit presence, oneofs, maps of messages, repeated fields, recursion, custom JSON names, deprecated fields, and well-known types.
 
-The Go fixtures are checked in. With Go 1.26+ installed, run `npm run test:go` to compile and execute the generated Go examples against the fixture server. To regenerate Go code, install `protoc-gen-go@v1.36.12` and `protoc-gen-connect-go@v1.21.1`, then run `buf generate --template buf.gen.go.yaml`.
+The Go fixtures are checked in. With Go 1.26+ installed, run `bun run test:go` to compile and execute the generated Go examples against the fixture server. To regenerate Go code, install `protoc-gen-go@v1.36.12` and `protoc-gen-connect-go@v1.21.1`, then run `buf generate --template buf.gen.go.yaml`.
 
 ## Documentation deployment
 

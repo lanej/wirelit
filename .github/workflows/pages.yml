@@ -20,14 +20,16 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm run fixture
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run fixture
       - name: Generate MDX with the built Wirelit CLI
         run: node dist/cli.js generate --config examples/wirelit.toml
       - name: Build Starlight and verify links
-        run: npm run build --workspace examples/site && node scripts/check-links.mjs
+        run: bun run --filter wirelit-example-docs build && node scripts/check-links.mjs
         env:
           GITHUB_PAGES: 'true'
       # lanej/lanej.github.com owns the single Pages deployment at lanej.io.
