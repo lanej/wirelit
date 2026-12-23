@@ -1,13 +1,13 @@
 version: 2
 updates:
-  - package-ecosystem: npm
+  - package-ecosystem: bun
     directory: /
     schedule:
       interval: weekly
     # Keep security updates enabled, but avoid routine version-update PRs.
     open-pull-requests-limit: 0
     groups:
-      npm-security:
+      bun-security:
         applies-to: security-updates
         patterns:
           - "*"

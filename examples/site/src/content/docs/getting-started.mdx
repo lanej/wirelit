@@ -5,18 +5,18 @@ sidebar:
   order: 1
 ---
 
-Wirelit consumes a compiled Protobuf descriptor set and writes MDX into a directory you choose. This initial version is installed from the repository; it has not been published to npm.
+Wirelit consumes a compiled Protobuf descriptor set and writes MDX into a directory you choose. This initial version is installed from the repository; it has not been published to npm. Use Bun 1.5.0 for dependency installation and Node.js 22.12 or newer for the generator.
 
 ## Build the generator
 
 ```sh
 git clone https://github.com/lanej/wirelit.git
 cd wirelit
-npm ci
-npm run build
+bun install --frozen-lockfile
+bun run build
 ```
 
-Use Node.js 22.12 or newer. The example Starlight site uses the versions pinned in the repository lockfile.
+Use Bun 1.5.0 to install and build, and Node.js 22.12 or newer to run the generator. The example Starlight site uses the versions pinned in the repository lockfile.
 
 ## Compile your API contract
 
