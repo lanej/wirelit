@@ -152,6 +152,8 @@ Writes are atomic per file, not a filesystem-wide transaction. Run a single gene
 
 ## Develop and test
 
+The example documentation site requires Node.js 22.23.4 or newer (CI uses Node.js 24); the generator itself supports Node.js 22.12 or newer.
+
 ```sh
 npm ci
 npm run fixture          # Compile the complex sample and TypeScript clients
@@ -160,6 +162,8 @@ npm run test:package     # Install the tarball into a clean consumer
 npm run example:server  # Start the local Connect fixture on port 8080
 npm run dev             # Open the documentation project locally
 ```
+
+The root npm overrides for `svgo` temporarily select patched `css-select` and `css-what` versions for the documentation toolchain. Remove the overrides when SVGO publishes compatible patched ranges; `npm run check` exercises CSS selector matching and serialization through Astro's SVGO instance.
 
 The complex schema includes imports, nested messages and enums, all four RPC shapes, explicit presence, oneofs, maps of messages, repeated fields, recursion, custom JSON names, deprecated fields, and well-known types.
 

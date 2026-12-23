@@ -36,7 +36,7 @@
     "docs:generate": "node --import tsx src/cli.ts generate --config examples/wirelit.toml",
     "docs:build": "npm run docs:generate && npm run build --workspace examples/site",
     "dev": "astro dev --root examples/site",
-    "check": "npm run typecheck && npm test && npm run build && npm run docs:build && node scripts/check-links.mjs",
+    "check": "npm run typecheck && npm test && npm run build && npm run docs:build && node scripts/check-links.mjs && node scripts/check-svg.mjs",
     "prepack": "npm run build",
     "example:server": "node --import tsx examples/server.ts",
     "test:go": "node --import tsx scripts/test-go.ts",
@@ -58,5 +58,11 @@
     "micromark-extension-mdxjs": "^3.0.0",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0"
+  },
+  "overrides": {
+    "svgo": {
+      "css-select": "7.0.0",
+      "css-what": "8.1.0"
+    }
   }
 }
